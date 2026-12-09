@@ -1,0 +1,27 @@
+# 虚拟环境
+venv/
+.venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# 配置与敏感信息
+.env
+*.log
+
+# Redis / 数据导出
+*.rdb
+*.aof
+dump.rdb
+exports/
+*.sql.bak
+
+# 编辑器
+.idea/
+.vscode/
+*.swp
+.DS_Store

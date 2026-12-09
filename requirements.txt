@@ -1,0 +1,7 @@
+Flask==2.3.3
+Jinja2==3.1.2
+redis==4.6.0
+PyMySQL==1.0.3
+DBUtils==3.0.3
+python-dotenv==1.0.0
+Werkzeug==2.3.7
