@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>聊天室 - {{ user.nickname }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="chat-page">
+  <header class="topbar">
+    <div class="brand">内部聊天室</div>
+    <div class="me">
+      <span>当前用户：<strong>{{ user.nickname }}</strong></span>
+      <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline">
+        <button type="submit" class="btn-link">登出</button>
+      </form>
+    </div>
+  </header>
+
+  {% if user.degraded %}
+  <div class="alert alert-warn">持久层（MySQL）暂不可用，消息已暂存在缓存中，恢复后自动补归档。</div>
+  {% endif %}
+
+  <div class="layout">
+    <main class="panel main-panel">
+      <div class="panel-head">
+        <h2>最近消息</h2>
+        <div class="tabs">
+          <button id="tab-hot" class="tab active">热消息</button>
+          <button id="tab-history" class="tab">历史消息</button>
+        </div>
+      </div>
+      <div id="message-list" class="message-list"></div>
+      <div id="history-nav" class="history-nav" hidden>
+        <button id="btn-prev">← 更早的 20 条</button>
+        <span id="history-tip"></span>
+      </div>
+      <form id="send-form" class="send-form">
+        <input type="text" id="content" maxlength="500" placeholder="输入消息（不超过 500 字）" autocomplete="off">
+        <button type="submit">发送</button>
+      </form>
+      <div id="send-tip" class="send-tip"></div>
+    </main>
+
+    <aside class="panel side-panel">
+      <h2>在线用户 <span id="online-count" class="badge">0</span></h2>
+      <ul id="online-list" class="online-list"></ul>
+    </aside>
+  </div>
+
+  <script>
+    window.CHAT_CFG = {
+      historySize: {{ user.history_size }},
+      spamWindow: {{ user.spam_window }}
+    };
+  </script>
+  <script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+</body>
+</html>

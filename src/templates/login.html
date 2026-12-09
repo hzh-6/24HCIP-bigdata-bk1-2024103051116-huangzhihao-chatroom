@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 - 聊天室</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="login-page">
+  <div class="login-card">
+    <h1>内部聊天室</h1>
+    <p class="subtitle">输入昵称即可进入 · 50 人以内</p>
+    {% if error %}
+      <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="{{ url_for('auth.login') }}">
+      <label for="nickname">昵称（1-32 位字符）</label>
+      <input type="text" id="nickname" name="nickname" maxlength="32" required
+             placeholder="请输入昵称" autocomplete="off">
+      <button type="submit">进入聊天室</button>
+    </form>
+    <p class="hint">同一昵称已被占用时将被拒绝；会话 30 分钟无操作自动失效。</p>
+  </div>
+</body>
+</html>
