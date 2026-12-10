@@ -31,7 +31,9 @@ class Config:
     # 业务阈值
     TOKEN_TTL_SECONDS = _int("TOKEN_TTL_SECONDS", 1800)        # 30 分钟无操作重登
     SPAM_WINDOW_SECONDS = _int("SPAM_WINDOW_SECONDS", 120)     # 重复内容 120s
-    ONLINE_TIMEOUT_SECONDS = _int("ONLINE_TIMEOUT_SECONDS", 600)  # 10 分钟离线
+    ONLINE_TIMEOUT_SECONDS = _int("ONLINE_TIMEOUT_SECONDS", 600)  # 10 分钟离线（集合清理）
+    PRESENCE_TIMEOUT_SECONDS = _int("PRESENCE_TIMEOUT_SECONDS", 30)  # 在线列表只显示 30 秒内活跃者
+    CLOSE_LOGOUT_GRACE_SECONDS = _int("CLOSE_LOGOUT_GRACE_SECONDS", 3)  # 关窗延迟登出宽限期
     HOT_WINDOW_MAX = _int("HOT_WINDOW_MAX", 200)               # 热窗口上限
     HISTORY_PAGE_SIZE = _int("HISTORY_PAGE_SIZE", 20)          # 每页 20
 

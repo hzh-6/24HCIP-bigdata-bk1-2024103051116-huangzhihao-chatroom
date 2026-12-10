@@ -1,6 +1,7 @@
 """实时服务层：昵称占位、令牌、热窗口读写、刷屏判定、在线与心跳。
 只操作 Redis，不落库、不做历史分页。"""
 import hashlib
+import time
 import uuid
 from datetime import datetime
 
@@ -23,20 +24,28 @@ class LoginResult:
 
 
 def login(nickname: str, ip: str = "") -> LoginResult:
-    """登录：先 Redis 原子占位判断重复，再签发令牌。
-    账号落库由调用方（持久服务）完成；MySQL 失败时降级放行。
+    """登录：先原子抢占活跃会话，再签发令牌。
+    昵称注册表 cr:nick:set 永久保留（用于对账），但“是否有人在用”由带 TTL 的
+    cr:nick:session:<昵称> 决定——登出或 30 分钟超时后同名可以重新登录。
     """
     nickname = (nickname or "").strip()
     if not (1 <= len(nickname) <= 32):
         return LoginResult(False, "昵称必须为 1 至 32 位字符")
 
-    # A2：SADD 单条命令完成判断+写入，并发下仅一个成功
-    if not repo.redis_store.occupy_nickname(nickname):
-        return LoginResult(False, "该昵称已被占用，请更换")
-
     token = uuid.uuid4().hex
+    # A2：SET NX EX 单条命令完成“判活跃+占位+TTL”，并发下仅一个成功
+    if not repo.redis_store.acquire_nick_session(nickname, token):
+        # 占位者若已长时间无请求（页面早关、老脚本未触发登出），视为僵尸会话回收
+        if not repo.redis_store.reclaim_stale_session(nickname, config.PRESENCE_TIMEOUT_SECONDS):
+            return LoginResult(False, "该昵称已被占用，请更换")
+        if not repo.redis_store.acquire_nick_session(nickname, token):
+            return LoginResult(False, "该昵称已被占用，请更换")
+
+    # 永久昵称注册表：SADD 幂等，即便已存在也不影响对账
+    repo.redis_store.occupy_nickname(nickname)
+
     if not repo.redis_store.issue_token(token, nickname):
-        repo.redis_store.release_nickname(nickname)
+        repo.redis_store.release_nick_session(nickname, token)
         return LoginResult(False, "会话创建失败，请重试")
 
     repo.redis_store.mark_online(nickname)
@@ -50,13 +59,41 @@ def validate_token(token: str) -> str:
     nickname = repo.redis_store.get_token_owner(token)
     if not nickname:
         return None
-    repo.redis_store.refresh_token(token)
-    repo.redis_store.touch_active(nickname)
+    repo.redis_store.refresh_token(token)      # 内部同步续期昵称会话占位
+    repo.redis_store.mark_online(nickname)      # 任一有效请求都重新上线（多标签/重开页面自愈）
     return nickname
+
+
+def schedule_close_logout(token: str) -> None:
+    """关闭页面：挂起完整登出。宽限期内如有请求则自动撤销（兼容刷新/多标签）。"""
+    repo.redis_store.mark_pending_logout(token)
+
+
+def cancel_close_logout(token: str) -> None:
+    """任一有效请求到达即撤销待登出，说明页面只是刷新或仍有其他页面开着。"""
+    repo.redis_store.cancel_pending_logout(token)
+
+
+def process_close_logouts() -> int:
+    """后台线程调用：宽限期已过且无新请求的会话，按登出处理。返回处理数量。"""
+    grace = config.CLOSE_LOGOUT_GRACE_SECONDS
+    now = int(time.time())
+    processed = 0
+    for token, marked_at in repo.redis_store.pending_logouts().items():
+        if now - marked_at < grace:
+            continue
+        # 先撤销标记，避免与新到达的请求竞态导致重复登出
+        repo.redis_store.cancel_pending_logout(token)
+        nickname = repo.redis_store.get_token_owner(token)
+        if nickname:
+            logout(token, nickname)
+            processed += 1
+    return processed
 
 
 def logout(token: str, nickname: str) -> None:
     repo.redis_store.revoke_token(token)
+    repo.redis_store.release_nick_session(nickname, token)  # 释放活跃占位，同名可重登
     repo.redis_store.offline(nickname)
 
 
@@ -99,7 +136,7 @@ def read_hot_messages(nickname: str = None) -> list:
 
 def online_users() -> list:
     repo.redis_store.sweep_offline()
-    return repo.redis_store.online_users()
+    return repo.redis_store.online_users(config.PRESENCE_TIMEOUT_SECONDS)
 
 
 def online_count() -> int:

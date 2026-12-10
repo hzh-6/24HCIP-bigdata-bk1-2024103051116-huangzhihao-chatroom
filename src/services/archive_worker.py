@@ -9,7 +9,7 @@ import time
 
 from .. import repositories as repo
 from ..config import config
-from . import persist_service
+from . import persist_service, realtime_service
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +30,13 @@ def _worker_loop(interval: float = 0.5):
                 logger.info("归档 %d 条消息到 MySQL", n)
         except Exception as exc:  # noqa: BLE001
             logger.exception("归档循环异常：%s", exc)
+        try:
+            closed = realtime_service.process_close_logouts()
+            if closed:
+                logger.info("关窗触发完整登出 %d 个会话", closed)
+            repo.redis_store.sweep_offline()
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("会话清理异常：%s", exc)
         _stop_event.wait(interval)
 
 

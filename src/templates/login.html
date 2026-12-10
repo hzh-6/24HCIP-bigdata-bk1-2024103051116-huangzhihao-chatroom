@@ -13,13 +13,35 @@
     {% if error %}
       <div class="alert alert-error">{{ error }}</div>
     {% endif %}
-    <form method="post" action="{{ url_for('auth.login') }}">
+    <div id="login-error" class="alert alert-error" hidden></div>
+    <form id="login-form" method="post" action="{{ url_for('auth.login') }}">
       <label for="nickname">昵称（1-32 位字符）</label>
       <input type="text" id="nickname" name="nickname" maxlength="32" required
              placeholder="请输入昵称" autocomplete="off">
       <button type="submit">进入聊天室</button>
     </form>
-    <p class="hint">同一昵称已被占用时将被拒绝；会话 30 分钟无操作自动失效。</p>
+    <p class="hint">同一昵称已被占用时将被拒绝；会话 30 分钟无操作自动失效。<br>
+      同一浏览器可用多个标签页分别登录不同用户。</p>
   </div>
+  <script>
+    (function () {
+      var form = document.getElementById('login-form');
+      var box = document.getElementById('login-error');
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var fd = new FormData(form);
+        box.hidden = true;
+        fetch('/api/login', { method: 'POST', body: fd })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d.ok) { box.textContent = d.error || '登录失败'; box.hidden = false; return; }
+            // 令牌按标签页保存：sessionStorage 不共享，多个标签页可各自登录不同用户
+            sessionStorage.setItem('chat_token', d.token);
+            location.href = '/chat?t=' + encodeURIComponent(d.token);
+          })
+          .catch(function () { box.textContent = '网络错误，请重试'; box.hidden = false; });
+      });
+    })();
+  </script>
 </body>
 </html>

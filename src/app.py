@@ -8,7 +8,8 @@ from flask import Flask
 from .config import config
 from .extensions import check_storage
 from .routes import auth, chat
-from .services import archive_worker
+from .routes.auth import get_request_token
+from .services import archive_worker, realtime_service
 
 
 def create_app() -> Flask:
@@ -21,6 +22,11 @@ def create_app() -> Flask:
 
     app.register_blueprint(auth.bp)
     app.register_blueprint(chat.bp)
+
+    @app.before_request
+    def _cancel_pending_close_logout():
+        # 任何请求都视为“会话仍在使用”，撤销关窗时挂起的登出
+        realtime_service.cancel_close_logout(get_request_token())
 
     # 启动时探活并启动后台归档 Worker（幂等）
     r_ok, m_ok, detail = check_storage()

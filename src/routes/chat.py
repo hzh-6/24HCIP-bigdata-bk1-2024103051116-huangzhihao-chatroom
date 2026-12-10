@@ -4,13 +4,13 @@ from flask import Blueprint, jsonify, redirect, render_template, request, url_fo
 from ..config import config
 from ..services import realtime_service as realtime
 from ..services import persist_service as persist
-from .auth import COOKIE_NAME
+from .auth import get_request_token
 
 bp = Blueprint("chat", __name__)
 
 
 def _current_user():
-    return realtime.validate_token(request.cookies.get(COOKIE_NAME, ""))
+    return realtime.validate_token(get_request_token())
 
 
 @bp.route("/")
@@ -37,7 +37,11 @@ def api_messages():
     nickname = _current_user()
     if not nickname:
         return jsonify({"ok": False, "error": "未登录或会话过期"}), 401
-    return jsonify({"ok": True, "messages": realtime.read_hot_messages(nickname)})
+    return jsonify({
+        "ok": True,
+        "nickname": nickname,
+        "messages": realtime.read_hot_messages(nickname),
+    })
 
 
 @bp.route("/api/send", methods=["POST"])
@@ -75,6 +79,17 @@ def api_online():
     return jsonify({"ok": True, "count": len(users), "users": users})
 
 
+@bp.route("/api/leave", methods=["POST"])
+def api_leave():
+    """页面关闭时由 sendBeacon 调用：挂起完整登出（宽限期内有请求则撤销）。"""
+    token = get_request_token()
+    nickname = _current_user()
+    if not nickname:
+        return jsonify({"ok": False, "error": "未登录或会话过期"}), 401
+    realtime.schedule_close_logout(token)
+    return jsonify({"ok": True})
+
+
 @bp.route("/api/history")
 def api_history():
     if not _current_user():
@@ -87,6 +102,7 @@ def api_history():
         items, next_cursor = persist.read_history(cursor)
         return jsonify({
             "ok": True,
+            "nickname": nickname,
             "messages": items,
             "next_cursor": next_cursor,
             "has_more": next_cursor > 0,

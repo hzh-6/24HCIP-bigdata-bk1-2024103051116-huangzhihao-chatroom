@@ -11,9 +11,7 @@
     <div class="brand">内部聊天室</div>
     <div class="me">
       <span>当前用户：<strong>{{ user.nickname }}</strong></span>
-      <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline">
-        <button type="submit" class="btn-link">登出</button>
-      </form>
+      <button id="logout-btn" type="button" class="btn-link">登出</button>
     </div>
   </header>
 
